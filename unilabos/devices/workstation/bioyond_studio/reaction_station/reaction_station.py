@@ -7,6 +7,7 @@ import json
 import requests
 from pathlib import Path
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from unilabos.devices.workstation.bioyond_studio.station import BioyondWorkstation
 from unilabos.devices.workstation.bioyond_studio.report_parser import actuals_from_simplified_report
 from unilabos.devices.workstation.bioyond_studio.reaction_station.paa_calculator import (
@@ -19,6 +20,23 @@ from unilabos.devices.workstation.bioyond_studio.bioyond_rpc import MachineState
 from unilabos.ros.msgs.message_converter import convert_to_ros_msg, Float64, String
 
 
+def _observation_temperature_change(observe: int, temperature2: float | None, time2: float | None) -> list[dict]:
+    """组装启用观察时填写的变温参数。"""
+    params = []
+    if observe != 2:
+        return params
+
+    for key, value in (("temperature2", temperature2), ("time2", time2)):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        try:
+            number = Decimal(str(value))
+        except InvalidOperation as exc:
+            raise ValueError(f"{key} 必须是数值") from exc
+        if not number.is_finite() or not 0 <= number <= 9999 or number != number.quantize(Decimal("0.01")):
+            raise ValueError(f"{key} 必须在 0 到 9999 之间，最多两位小数")
+        params.append({"m": 1, "n": 0, "Key": key, "Value": f"{number:.2f}"})
+    return params
 
 
 class BioyondReactor:
@@ -412,7 +430,9 @@ class BioyondReactionStation(BioyondWorkstation):
         assign_material_name: str = None,
         temperature: float = 25.00,
         torque_variation: Literal["NO", "YES"] = "NO",
-        time: str = "0"
+        time: str = "0",
+        temperature2: float | None = None,
+        time2: float | None = None,
     ):
         """固体进料小瓶
 
@@ -422,6 +442,8 @@ class BioyondReactionStation(BioyondWorkstation):
             torque_variation[是否观察]: 是否观察，NO=否，YES=是
             assign_material_name[物料名称]: 物料名称(用于获取试剂瓶位ID)
             temperature[温度(℃)]: 温度设定(C)
+            temperature2[变温温度(℃)]: 启用观察时可选的目标温度
+            time2[变温时间(分钟)]: 启用观察时，从观察开始到启动变温的分钟数
         """
         # 参数映射
         material_map = {"Salt": "1", "Flour": "2", "BTDA": "3", "1": "1", "2": "2", "3": "3"}
@@ -429,6 +451,7 @@ class BioyondReactionStation(BioyondWorkstation):
 
         mapped_material_id = material_map.get(str(material_id), str(material_id))
         mapped_torque_variation = int(torque_map.get(str(torque_variation), "1"))
+        change_params = _observation_temperature_change(mapped_torque_variation, temperature2, time2)
 
         self.append_to_workflow_sequence('{"web_workflow_name": "Solid_feeding_vials"}')
         material_id_m = self.hardware_interface._get_material_id_by_name(assign_material_name) if assign_material_name else None
@@ -451,7 +474,8 @@ class BioyondReactionStation(BioyondWorkstation):
                     self.action_names["solid_feeding_vials"]["observe"]: [
                         {"m": 1, "n": 0, "Key": "time", "Value": time},
                         {"m": 1, "n": 0, "Key": "torqueVariation", "Value": str(mapped_torque_variation)},
-                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"}
+                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"},
+                        *change_params,
                     ]
                 }
             }
@@ -529,7 +553,9 @@ class BioyondReactionStation(BioyondWorkstation):
         titration_type: Literal["NO", "YES"] = "NO",
         torque_variation: Literal["NO", "YES"] = "YES",
         time: str = "360",
-        volume: str = None
+        volume: str = None,
+        temperature2: float | None = None,
+        time2: float | None = None,
     ):
         """液体进料-溶剂
 
@@ -541,6 +567,8 @@ class BioyondReactionStation(BioyondWorkstation):
             time[观察时间(分钟)]: 观察时间(分钟)
             torque_variation[是否观察]: 是否观察，NO=否，YES=是
             temperature[温度(℃)]: 温度设定(C)
+            temperature2[变温温度(℃)]: 启用观察时可选的目标温度
+            time2[变温时间(分钟)]: 启用观察时，从观察开始到启动变温的分钟数
         """
         # 参数映射
         titration_map = {"NO": "1", "YES": "2", "1": "1", "2": "2"}
@@ -548,6 +576,7 @@ class BioyondReactionStation(BioyondWorkstation):
 
         mapped_titration_type = titration_map.get(str(titration_type), "1")
         mapped_torque_variation = int(torque_map.get(str(torque_variation), "1"))
+        change_params = _observation_temperature_change(mapped_torque_variation, temperature2, time2)
 
         # 处理 volume 参数:优先使用直接传入的 volume,否则从 solvents 中提取
         if not volume and solvents is not None:
@@ -594,7 +623,8 @@ class BioyondReactionStation(BioyondWorkstation):
                     self.action_names["liquid_feeding_solvents"]["observe"]: [
                         {"m": 1, "n": 0, "Key": "time", "Value": time},
                         {"m": 1, "n": 0, "Key": "torqueVariation", "Value": str(mapped_torque_variation)},
-                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"}
+                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"},
+                        *change_params,
                     ]
                 }
             }
@@ -983,7 +1013,9 @@ class BioyondReactionStation(BioyondWorkstation):
         titration_type: Literal["NO", "YES"] = "NO",
         torque_variation: Literal["NO", "YES"] = "NO",
         time: str = "0",
-        volume: str = "350"
+        volume: str = "350",
+        temperature2: float | None = None,
+        time2: float | None = None,
     ):
         """液体进料-烧杯
 
@@ -994,6 +1026,8 @@ class BioyondReactionStation(BioyondWorkstation):
             torque_variation[是否观察]: 是否观察，NO=否，YES=是
             titration_type[是否滴定]: 是否滴定，NO=否，YES=是
             temperature[温度(℃)]: 温度设定(C)
+            temperature2[变温温度(℃)]: 启用观察时可选的目标温度
+            time2[变温时间(分钟)]: 启用观察时，从观察开始到启动变温的分钟数
         """
         # 参数映射
         titration_map = {"NO": "1", "YES": "2", "1": "1", "2": "2"}
@@ -1001,6 +1035,7 @@ class BioyondReactionStation(BioyondWorkstation):
 
         mapped_titration_type = titration_map.get(str(titration_type), "1")
         mapped_torque_variation = int(torque_map.get(str(torque_variation), "1"))
+        change_params = _observation_temperature_change(mapped_torque_variation, temperature2, time2)
 
         material_id = self._resolve_material_id(assign_material_name)
         self.append_to_workflow_sequence('{"web_workflow_name": "liquid_feeding_beaker"}')
@@ -1024,7 +1059,8 @@ class BioyondReactionStation(BioyondWorkstation):
                     self.action_names["liquid_feeding_beaker"]["observe"]: [
                         {"m": 1, "n": 0, "Key": "time", "Value": time},
                         {"m": 1, "n": 0, "Key": "torqueVariation", "Value": str(mapped_torque_variation)},
-                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"}
+                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"},
+                        *change_params,
                     ]
                 }
             }
