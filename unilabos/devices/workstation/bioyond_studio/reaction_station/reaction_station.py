@@ -498,7 +498,9 @@ class BioyondReactionStation(BioyondWorkstation):
         temperature: float = 25.00,
         titration_type: Literal["NO", "YES"] = "NO",
         torque_variation: Literal["NO", "YES"] = "NO",
-        time: str = "0"
+        time: str = "0",
+        time2: float | None = -1,
+        temperature2: float | None = 0,
     ):
         """液体进料-小瓶（非滴定）
 
@@ -509,6 +511,8 @@ class BioyondReactionStation(BioyondWorkstation):
             time[观察时间(分钟)]: 观察时间(分钟)
             torque_variation[是否观察]: 是否观察，NO=否，YES=是
             temperature[温度(℃)]: 温度(C)
+            time2[变温时间(分钟)]: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
+            temperature2[变温温度(℃)]: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
         """
         # 参数映射
         titration_map = {"NO": "1", "YES": "2", "1": "1", "2": "2"}
@@ -517,6 +521,7 @@ class BioyondReactionStation(BioyondWorkstation):
         mapped_titration_type = titration_map.get(str(titration_type), "1")
         mapped_torque_variation = int(torque_map.get(str(torque_variation), "1"))
 
+        change_params = _observation_temperature_change(mapped_torque_variation, temperature2, time2)
         material_id = self._resolve_material_id(assign_material_name)
         self.append_to_workflow_sequence('{"web_workflow_name": "Liquid_feeding_vials(non-titration)"}')
 
@@ -539,7 +544,8 @@ class BioyondReactionStation(BioyondWorkstation):
                     self.action_names["liquid_feeding_vials_non_titration"]["observe"]: [
                         {"m": 1, "n": 0, "Key": "time", "Value": time},
                         {"m": 1, "n": 0, "Key": "torqueVariation", "Value": str(mapped_torque_variation)},
-                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"}
+                        {"m": 1, "n": 0, "Key": "temperature", "Value": f"{temperature:.2f}"},
+                        *change_params,
                     ]
                 }
             }

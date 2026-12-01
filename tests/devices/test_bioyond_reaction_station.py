@@ -98,3 +98,26 @@ def test_beaker_form_order_survives_registry_regeneration(tmp_path):
         action = config["reaction_station.bioyond"]["class"]["action_value_mappings"]["liquid_feeding_beaker"]
         assert list(action["schema"]["properties"]["goal"]["properties"]) == expected
         assert list(action["goal_default"]) == expected
+
+
+@pytest.mark.parametrize(("observe", "change", "expected"), [
+    ("YES", {}, {"time2": "-1.00"}),
+    ("NO", {"time2": 5, "temperature2": 60}, {}),
+    ("YES", {"time2": 0, "temperature2": 60}, {"time2": "0.00"}),
+    ("YES", {"time2": 5, "temperature2": 60}, {"time2": "5.00", "temperature2": "60.00"}),
+])
+def test_non_titration_vial_observation_step(station, observe, change, expected):
+    action = "liquid_feeding_vials_non_titration"
+    station.workflow_step_ids = {action: {"liquid": "feed", "observe": "observe"}}
+    station.action_names = {action: {"liquid": "加液", "observe": "观察"}}
+    station._resolve_material_id = Mock(return_value="试剂瓶")
+    station.append_to_workflow_sequence = Mock()
+    station.pending_task_params = []
+
+    station.liquid_feeding_vials_non_titration("物料", "10", torque_variation=observe, **change)
+
+    params = station.pending_task_params[0]["param_values"]
+    assert {p["Key"]: p["Value"] for p in params["observe"]["观察"]} == {
+        "temperature": "25.00", "time": "0", "torqueVariation": "2" if observe == "YES" else "1", **expected,
+    }
+    assert {p["Key"] for p in params["feed"]["加液"]} == {"volumeFormula", "assignMaterialName", "titrationType"}

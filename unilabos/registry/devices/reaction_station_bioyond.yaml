@@ -683,6 +683,8 @@ reaction_station.bioyond:
           assign_material_name: assign_material_name
           temperature: temperature
           time: time
+          time2: time2
+          temperature2: temperature2
           titration_type: titration_type
           torque_variation: torque_variation
           volume_formula: volume_formula
@@ -730,6 +732,22 @@ reaction_station.bioyond:
                   default: '0'
                   title: 观察时间(分钟)
                   description: 观察时间(分钟)
+                time2:
+                  type: number
+                  default: -1
+                  minimum: -1
+                  maximum: 9999
+                  multipleOf: 0.01
+                  title: 变温时间(分钟)
+                  description: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
+                temperature2:
+                  type: number
+                  default: 0
+                  minimum: 0
+                  maximum: 9999
+                  multipleOf: 0.01
+                  title: 变温温度(℃)
+                  description: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
               required:
               - assign_material_name
               - volume_formula
@@ -744,6 +762,8 @@ reaction_station.bioyond:
           titration_type: 'NO'
           torque_variation: 'NO'
           time: '0'
+          time2: -1
+          temperature2: 0
         handles: {}
         placeholder_keys: {}
         display_name: 液体进料-小瓶（非滴定）
