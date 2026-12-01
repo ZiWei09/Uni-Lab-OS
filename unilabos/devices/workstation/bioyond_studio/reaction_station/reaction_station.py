@@ -1333,6 +1333,31 @@ class BioyondReactionStation(BioyondWorkstation):
         self.pending_time_constraints = []
         print("已清空工作流序列缓存和时间约束队列")
 
+    def _list_merged_workflows(self) -> list[dict]:
+        result = self._post_project_api("/api/lims/workflow/work-flow-list", {"includeDetail": False, "type": 0})
+        if result.get("code") != 1:
+            raise ValueError(f"查询工作流列表失败: {result.get('message')}")
+        workflows = result.get("data")
+        if isinstance(workflows, dict):
+            workflows = workflows.get("items")
+        if not isinstance(workflows, list):
+            raise ValueError("工作流列表格式异常")
+        return workflows
+
+    @staticmethod
+    def _deletable_workflow_ids(workflows: list[dict]) -> set[str]:
+        allowed = set()
+        blocked = set()
+        for workflow in workflows:
+            if workflow.get("id"):
+                workflow_id = str(workflow["id"])
+                source = workflow.get("source")
+                if isinstance(source, str) and source.strip() and source.strip() != "奔曜科技":
+                    allowed.add(workflow_id)
+                else:
+                    blocked.add(workflow_id)
+        return allowed - blocked
+
     @not_action
     def clean_all_server_workflows(self) -> Dict[str, Any]:
         """
@@ -1342,16 +1367,14 @@ class BioyondReactionStation(BioyondWorkstation):
         配液站的 type=0 是它自己的核心工作流，不能调用。
 
         保留：
+        - 来源为奔曜科技或来源未确认的工作流
         - 配置 workflow_mappings 里的核心子工作流（服务端也会忽略，这里再兜一层）
         - 未结束订单（order-list 状态不是 80/90）正在使用的工作流，避免 unilab 重启时 Bioyond 还在跑实验
         订单列表查询失败时整个跳过，不在无法确认的情况下删除。
         """
         try:
-            wf_result = self._post_project_api("/api/lims/workflow/work-flow-list", {"includeDetail": False, "type": 0})
-            if wf_result.get("code") != 1:
-                return {"code": 0, "message": f"查询工作流列表失败，跳过清理: {wf_result.get('message')}", "timestamp": int(time.time())}
-            data_obj = wf_result.get("data")
-            workflows = data_obj if isinstance(data_obj, list) else (data_obj or {}).get("items", [])
+            workflows = self._list_merged_workflows()
+            deletable_ids = self._deletable_workflow_ids(workflows)
 
             orders = self.hardware_interface.order_query(json.dumps({
                 "timeType": "", "beginTime": "", "endTime": "", "status": "", "filter": "",
@@ -1367,7 +1390,7 @@ class BioyondReactionStation(BioyondWorkstation):
             core_ids = set(self.bioyond_config.get("workflow_mappings", {}).values())
             to_delete = [
                 str(wf["id"]) for wf in workflows
-                if wf.get("id") and wf["id"] not in core_ids and wf.get("name") not in in_use_names
+                if str(wf.get("id")) in deletable_ids and wf["id"] not in core_ids and wf.get("name") not in in_use_names
             ]
             kept_in_use = [wf.get("name") for wf in workflows if wf.get("name") in in_use_names]
             if not to_delete:
@@ -1381,12 +1404,7 @@ class BioyondReactionStation(BioyondWorkstation):
                 if self.hard_delete_merged_workflows(batch).get("code") != 1:
                     failed_batches.append(i // 50)
 
-            after = self._post_project_api("/api/lims/workflow/work-flow-list", {"includeDetail": False, "type": 0})
-            if after.get("code") != 1:
-                return {"code": 0, "message": f"已提交删除 {len(to_delete)} 个，但复查工作流列表失败，结果未确认",
-                        "kept_in_use": kept_in_use, "timestamp": int(time.time())}
-            after_obj = after.get("data")
-            remaining_ids = {wf.get("id") for wf in (after_obj if isinstance(after_obj, list) else (after_obj or {}).get("items", []))}
+            remaining_ids = {str(wf["id"]) for wf in self._list_merged_workflows()}
             deleted = sum(1 for wid in to_delete if wid not in remaining_ids)
             message = f"清理 merge 工作流：删除 {deleted}/{len(to_delete)} 个，保留在用 {len(kept_in_use)} 个"
             if failed_batches:
@@ -1415,6 +1433,14 @@ class BioyondReactionStation(BioyondWorkstation):
         try:
             if not isinstance(workflow_ids, list):
                 raise ValueError("workflow_ids必须是字符串数组")
+
+            if not workflow_ids:
+                return {"code": 1, "message": "无需删除", "timestamp": int(time.time())}
+            # 启动清理和下单失败回滚都在发起删除前重新核对来源。
+            allowed = self._deletable_workflow_ids(self._list_merged_workflows())
+            if any(workflow_id not in allowed for workflow_id in workflow_ids):
+                return {"code": 0, "message": "包含奔曜科技流程或无法确认来源的流程，已跳过本批删除",
+                        "timestamp": int(time.time())}
 
             # 使用新 Endpoint: /api/data/order/workflows
             endpoint = "/api/data/order/workflows"
