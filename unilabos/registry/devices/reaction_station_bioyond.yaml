@@ -366,18 +366,20 @@ reaction_station.bioyond:
                   description: 是否观察，NO=否，YES=是
                 temperature2:
                   type: number
+                  default: 0
                   minimum: 0
                   maximum: 9999
                   multipleOf: 0.01
                   title: 变温温度(℃)
-                  description: 启用观察时可选的目标温度
+                  description: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
                 time2:
                   type: number
-                  minimum: 0
+                  default: -1
+                  minimum: -1
                   maximum: 9999
                   multipleOf: 0.01
                   title: 变温时间(分钟)
-                  description: 启用观察时，从观察开始到启动变温的分钟数
+                  description: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
                 time:
                   type: string
                   default: '0'
@@ -396,8 +398,8 @@ reaction_station.bioyond:
         goal_default:
           assign_material_name: BAPP
           temperature: 25.0
-          temperature2: null
-          time2: null
+          temperature2: 0
+          time2: -1
           titration_type: 'NO'
           torque_variation: 'NO'
           time: '0'
@@ -458,18 +460,20 @@ reaction_station.bioyond:
                   description: 是否观察，NO=否，YES=是
                 temperature2:
                   type: number
+                  default: 0
                   minimum: 0
                   maximum: 9999
                   multipleOf: 0.01
                   title: 变温温度(℃)
-                  description: 启用观察时可选的目标温度
+                  description: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
                 time2:
                   type: number
-                  minimum: 0
+                  default: -1
+                  minimum: -1
                   maximum: 9999
                   multipleOf: 0.01
                   title: 变温时间(分钟)
-                  description: 启用观察时，从观察开始到启动变温的分钟数
+                  description: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
                 time:
                   type: string
                   default: '360'
@@ -489,8 +493,8 @@ reaction_station.bioyond:
           assign_material_name: null
           solvents: null
           temperature: 25.0
-          temperature2: null
-          time2: null
+          temperature2: 0
+          time2: -1
           titration_type: 'NO'
           torque_variation: 'YES'
           time: '360'
@@ -913,18 +917,20 @@ reaction_station.bioyond:
                   description: 是否观察，NO=否，YES=是
                 temperature2:
                   type: number
+                  default: 0
                   minimum: 0
                   maximum: 9999
                   multipleOf: 0.01
                   title: 变温温度(℃)
-                  description: 启用观察时可选的目标温度
+                  description: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
                 time2:
                   type: number
-                  minimum: 0
+                  default: -1
+                  minimum: -1
                   maximum: 9999
                   multipleOf: 0.01
                   title: 变温时间(分钟)
-                  description: 启用观察时，从观察开始到启动变温的分钟数
+                  description: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
                 time:
                   type: string
                   default: '0'
@@ -940,8 +946,8 @@ reaction_station.bioyond:
           material_id: null
           assign_material_name: null
           temperature: 25.0
-          temperature2: null
-          time2: null
+          temperature2: 0
+          time2: -1
           torque_variation: 'NO'
           time: '0'
         handles: {}

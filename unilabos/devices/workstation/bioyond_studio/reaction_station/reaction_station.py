@@ -22,20 +22,25 @@ from unilabos.ros.msgs.message_converter import convert_to_ros_msg, Float64, Str
 
 def _observation_temperature_change(observe: int, temperature2: float | None, time2: float | None) -> list[dict]:
     """组装启用观察时填写的变温参数。"""
-    params = []
     if observe != 2:
-        return params
+        return []
 
-    for key, value in (("temperature2", temperature2), ("time2", time2)):
+    def parse(key, value, default, minimum):
         if value is None or (isinstance(value, str) and not value.strip()):
-            continue
+            value = default
         try:
             number = Decimal(str(value))
         except InvalidOperation as exc:
             raise ValueError(f"{key} 必须是数值") from exc
-        if not number.is_finite() or not 0 <= number <= 9999 or number != number.quantize(Decimal("0.01")):
-            raise ValueError(f"{key} 必须在 0 到 9999 之间，最多两位小数")
-        params.append({"m": 1, "n": 0, "Key": key, "Value": f"{number:.2f}"})
+        if not number.is_finite() or not minimum <= number <= 9999 or number != number.quantize(Decimal("0.01")):
+            raise ValueError(f"{key} 必须在 {minimum} 到 9999 之间，最多两位小数")
+        return number
+
+    delay = parse("time2", time2, -1, -1)
+    params = [{"m": 1, "n": 0, "Key": "time2", "Value": f"{delay:.2f}"}]
+    if delay > 0:
+        target = parse("temperature2", temperature2, 0, 0)
+        params.append({"m": 1, "n": 0, "Key": "temperature2", "Value": f"{target:.2f}"})
     return params
 
 
@@ -431,8 +436,8 @@ class BioyondReactionStation(BioyondWorkstation):
         temperature: float = 25.00,
         torque_variation: Literal["NO", "YES"] = "NO",
         time: str = "0",
-        temperature2: float | None = None,
-        time2: float | None = None,
+        temperature2: float | None = 0,
+        time2: float | None = -1,
     ):
         """固体进料小瓶
 
@@ -442,8 +447,8 @@ class BioyondReactionStation(BioyondWorkstation):
             torque_variation[是否观察]: 是否观察，NO=否，YES=是
             assign_material_name[物料名称]: 物料名称(用于获取试剂瓶位ID)
             temperature[温度(℃)]: 温度设定(C)
-            temperature2[变温温度(℃)]: 启用观察时可选的目标温度
-            time2[变温时间(分钟)]: 启用观察时，从观察开始到启动变温的分钟数
+            temperature2[变温温度(℃)]: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
+            time2[变温时间(分钟)]: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
         """
         # 参数映射
         material_map = {"Salt": "1", "Flour": "2", "BTDA": "3", "1": "1", "2": "2", "3": "3"}
@@ -554,8 +559,8 @@ class BioyondReactionStation(BioyondWorkstation):
         torque_variation: Literal["NO", "YES"] = "YES",
         time: str = "360",
         volume: str = None,
-        temperature2: float | None = None,
-        time2: float | None = None,
+        temperature2: float | None = 0,
+        time2: float | None = -1,
     ):
         """液体进料-溶剂
 
@@ -567,8 +572,8 @@ class BioyondReactionStation(BioyondWorkstation):
             time[观察时间(分钟)]: 观察时间(分钟)
             torque_variation[是否观察]: 是否观察，NO=否，YES=是
             temperature[温度(℃)]: 温度设定(C)
-            temperature2[变温温度(℃)]: 启用观察时可选的目标温度
-            time2[变温时间(分钟)]: 启用观察时，从观察开始到启动变温的分钟数
+            temperature2[变温温度(℃)]: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
+            time2[变温时间(分钟)]: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
         """
         # 参数映射
         titration_map = {"NO": "1", "YES": "2", "1": "1", "2": "2"}
@@ -1014,8 +1019,8 @@ class BioyondReactionStation(BioyondWorkstation):
         torque_variation: Literal["NO", "YES"] = "NO",
         time: str = "0",
         volume: str = "350",
-        temperature2: float | None = None,
-        time2: float | None = None,
+        temperature2: float | None = 0,
+        time2: float | None = -1,
     ):
         """液体进料-烧杯
 
@@ -1026,8 +1031,8 @@ class BioyondReactionStation(BioyondWorkstation):
             torque_variation[是否观察]: 是否观察，NO=否，YES=是
             titration_type[是否滴定]: 是否滴定，NO=否，YES=是
             temperature[温度(℃)]: 温度设定(C)
-            temperature2[变温温度(℃)]: 启用观察时可选的目标温度
-            time2[变温时间(分钟)]: 启用观察时，从观察开始到启动变温的分钟数
+            temperature2[变温温度(℃)]: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
+            time2[变温时间(分钟)]: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
         """
         # 参数映射
         titration_map = {"NO": "1", "YES": "2", "1": "1", "2": "2"}
