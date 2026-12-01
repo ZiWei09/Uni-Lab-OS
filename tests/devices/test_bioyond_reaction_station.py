@@ -74,3 +74,27 @@ def test_orphan_cleanup_requires_confirmed_source(station, monkeypatch, lookup):
     station._delete_orphan_merged_workflow("target")
 
     delete.assert_not_called()
+
+
+def test_beaker_form_order_survives_registry_regeneration(tmp_path):
+    from pathlib import Path
+    from shutil import copyfile
+
+    import yaml
+    from unilabos.registry.registry import Registry
+
+    source = Path(__file__).resolve().parents[2] / "unilabos/registry/devices/reaction_station_bioyond.yaml"
+    copy = tmp_path / source.name
+    copyfile(source, copy)
+    expected = [
+        "assign_material_name", "volume", "titration_type", "temperature",
+        "torque_variation", "time", "time2", "temperature2",
+    ]
+
+    _, complete, valid, _ = Registry()._load_single_device_file(copy, complete_registry=True)
+    assert valid and "reaction_station.bioyond" in complete
+    for path in (source, copy):
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        action = config["reaction_station.bioyond"]["class"]["action_value_mappings"]["liquid_feeding_beaker"]
+        assert list(action["schema"]["properties"]["goal"]["properties"]) == expected
+        assert list(action["goal_default"]) == expected

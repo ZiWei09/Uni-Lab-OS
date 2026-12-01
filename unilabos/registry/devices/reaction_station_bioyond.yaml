@@ -319,15 +319,16 @@ reaction_station.bioyond:
         display_name: 【配液联动】提取实际加料量
       liquid_feeding_beaker:
         type: UniLabJsonCommand
+        use_goal_field_order: true
         goal:
           assign_material_name: assign_material_name
-          temperature: temperature
-          time: time
-          temperature2: temperature2
-          time2: time2
-          titration_type: titration_type
-          torque_variation: torque_variation
           volume: volume
+          titration_type: titration_type
+          temperature: temperature
+          torque_variation: torque_variation
+          time: time
+          time2: time2
+          temperature2: temperature2
         feedback: {}
         result: {}
         schema:
@@ -343,11 +344,11 @@ reaction_station.bioyond:
                   default: BAPP
                   title: 烧杯名称
                   description: 烧杯名称
-                temperature:
-                  type: number
-                  default: 25.0
-                  title: 温度(℃)
-                  description: 温度设定(C)
+                volume:
+                  type: string
+                  default: '350'
+                  title: 分液质量(g)
+                  description: 分液质量(g)
                 titration_type:
                   type: string
                   enum:
@@ -356,6 +357,11 @@ reaction_station.bioyond:
                   default: 'NO'
                   title: 是否滴定
                   description: 是否滴定，NO=否，YES=是
+                temperature:
+                  type: number
+                  default: 25.0
+                  title: 温度(℃)
+                  description: 温度设定(C)
                 torque_variation:
                   type: string
                   enum:
@@ -364,14 +370,11 @@ reaction_station.bioyond:
                   default: 'NO'
                   title: 是否观察
                   description: 是否观察，NO=否，YES=是
-                temperature2:
-                  type: number
-                  default: 0
-                  minimum: 0
-                  maximum: 9999
-                  multipleOf: 0.01
-                  title: 变温温度(℃)
-                  description: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
+                time:
+                  type: string
+                  default: '0'
+                  title: 观察时间(分钟)
+                  description: 观察时间(分钟)
                 time2:
                   type: number
                   default: -1
@@ -380,16 +383,14 @@ reaction_station.bioyond:
                   multipleOf: 0.01
                   title: 变温时间(分钟)
                   description: 从观察开始到启动变温的分钟数，默认 -1，小于等于 0 时不变温
-                time:
-                  type: string
-                  default: '0'
-                  title: 观察时间(分钟)
-                  description: 观察时间(分钟)
-                volume:
-                  type: string
-                  default: '350'
-                  title: 分液质量(g)
-                  description: 分液质量(g)
+                temperature2:
+                  type: number
+                  default: 0
+                  minimum: 0
+                  maximum: 9999
+                  multipleOf: 0.01
+                  title: 变温温度(℃)
+                  description: 启用观察且变温时间大于 0 时的目标温度，默认 0 ℃
               required: []
             feedback: {}
             result: {}
@@ -397,13 +398,13 @@ reaction_station.bioyond:
           - goal
         goal_default:
           assign_material_name: BAPP
-          temperature: 25.0
-          temperature2: 0
-          time2: -1
+          volume: '350'
           titration_type: 'NO'
+          temperature: 25.0
           torque_variation: 'NO'
           time: '0'
-          volume: '350'
+          time2: -1
+          temperature2: 0
         handles: {}
         placeholder_keys: {}
         display_name: 液体进料-烧杯

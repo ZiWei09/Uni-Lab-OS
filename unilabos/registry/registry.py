@@ -672,6 +672,17 @@ class Registry:
             elif apply_defaults and "description" not in prop_schema:
                 prop_schema["description"] = ""
 
+    @staticmethod
+    def _apply_goal_field_order(action_config: dict, schema: dict) -> None:
+        """按动作显式指定的 goal 映射顺序展示字段，新参数追加到末尾。"""
+        if action_config.get("use_goal_field_order"):
+            properties = schema["properties"]
+            schema["properties"] = {
+                name: properties[name]
+                for name in dict.fromkeys([*action_config["goal"], *properties])
+                if name in properties
+            }
+
     def _generate_unilab_json_command_schema(
         self, method_args: list, docstring: Optional[str] = None,
         import_map: Optional[Dict[str, str]] = None,
@@ -1622,6 +1633,7 @@ class Registry:
                                 method_info["args"],
                                 docstring=getattr(actual_method, "__doc__", None),
                             )
+                            self._apply_goal_field_order(action_config, schema)
                             action_config["schema"] = schema
             except Exception as e:
                 logger.debug(f"[Registry] 设备 {device_id} 动态增强失败: {e}")
@@ -2056,6 +2068,13 @@ class Registry:
                             "handles": old_cfg.get("handles", []),
                             "placeholder_keys": merged_pk,
                         }
+                        if old_cfg.get("use_goal_field_order"):
+                            entry["use_goal_field_order"] = True
+                            self._apply_goal_field_order(entry, goal_schema_for_docs)
+                            entry["goal_default"] = {
+                                name: entry_goal_default[name] for name in goal_schema_for_docs["properties"]
+                                if name in entry_goal_default
+                            } | entry_goal_default
                         if v.get("always_free"):
                             entry["always_free"] = True
                         # 保留 YAML 中手写的动作显示名（前端展示用）
