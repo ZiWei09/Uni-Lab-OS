@@ -20,6 +20,8 @@ def station():
     (2, 60, -1, {"time2": "-1.00"}),
     (2, 60, 0, {"time2": "0.00"}),
     (2, 60, 5, {"time2": "5.00", "temperature2": "60.00"}),
+    (2, -999, 1, {"time2": "1.00", "temperature2": "-999.00"}),
+    (2, 999, 1, {"time2": "1.00", "temperature2": "999.00"}),
     (2, None, 0.01, {"time2": "0.01", "temperature2": "0.00"}),
 ])
 def test_observation_parameters(observe, target, delay, expected):
@@ -27,7 +29,7 @@ def test_observation_parameters(observe, target, delay, expected):
     assert {p["Key"]: p["Value"] for p in params} == expected
 
 
-@pytest.mark.parametrize(("target", "delay"), [(0, -1.01), (0, 1.001), (-1, 1), (10000, 1)])
+@pytest.mark.parametrize(("target", "delay"), [(0, -1.01), (0, 1.001), (-999.01, 1), (999.01, 1)])
 def test_invalid_temperature_change(target, delay):
     with pytest.raises(ValueError):
         driver._observation_temperature_change(2, target, delay)

@@ -25,21 +25,21 @@ def _observation_temperature_change(observe: int, temperature2: float | None, ti
     if observe != 2:
         return []
 
-    def parse(key, value, default, minimum):
+    def parse(key: str, value: float | None, default: int, minimum: int, maximum: int) -> Decimal:
         if value is None or (isinstance(value, str) and not value.strip()):
             value = default
         try:
             number = Decimal(str(value))
         except InvalidOperation as exc:
             raise ValueError(f"{key} 必须是数值") from exc
-        if not number.is_finite() or not minimum <= number <= 9999 or number != number.quantize(Decimal("0.01")):
-            raise ValueError(f"{key} 必须在 {minimum} 到 9999 之间，最多两位小数")
+        if not number.is_finite() or not minimum <= number <= maximum or number != number.quantize(Decimal("0.01")):
+            raise ValueError(f"{key} 必须在 {minimum} 到 {maximum} 之间，最多两位小数")
         return number
 
-    delay = parse("time2", time2, -1, -1)
+    delay = parse("time2", time2, -1, -1, 9999)
     params = [{"m": 1, "n": 0, "Key": "time2", "Value": f"{delay:.2f}"}]
     if delay > 0:
-        target = parse("temperature2", temperature2, 0, 0)
+        target = parse("temperature2", temperature2, 0, -999, 999)
         params.append({"m": 1, "n": 0, "Key": "temperature2", "Value": f"{target:.2f}"})
     return params
 
